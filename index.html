@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DAYZ x SURVIV.IO x SUROI.IO — Tactical Range & P2P Co-op</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   * {
     box-sizing: border-box;
@@ -113,7 +114,7 @@
     position: fixed;
     top: 12px;
     left: 304px;
-    width: 390px;
+    width: 370px;
     z-index: 35;
     background: rgba(14, 17, 15, 0.96);
     border: 1px solid var(--border-bright);
@@ -155,17 +156,27 @@
     color: var(--text-main);
   }
 
-  .p2p-textarea {
+  .p2p-code-input {
     width: 100%;
-    height: 62px;
+    height: 36px;
     background: #0b0d0c;
     border: 1px solid var(--border-bright);
-    color: #b7d4be;
+    color: #8ee09e;
     font-family: inherit;
-    font-size: 10px;
-    padding: 5px;
-    resize: none;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    text-align: center;
+    padding: 6px 8px;
+    text-transform: uppercase;
     user-select: text !important;
+  }
+
+  .p2p-code-input::placeholder {
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    font-weight: normal;
   }
 
   .p2p-action-row {
@@ -175,7 +186,7 @@
 
   .p2p-btn {
     flex: 1;
-    padding: 5px 8px;
+    padding: 6px 8px;
     background: #1d241f;
     border: 1px solid var(--border-bright);
     color: var(--text-main);
@@ -652,10 +663,10 @@
   <div class="hud-row"><span>Spawn Zombie (Host)</span><span class="hud-key">Z</span></div>
 </div>
 
-<!-- SEAMLESS P2P CO-OP LOBBY -->
+<!-- SEAMLESS P2P CO-OP LOBBY (PEERJS SALAMANDER-XXXX) -->
 <div id="p2pLobbyModal">
   <div class="panel-header">
-    <span>SEAMLESS P2P WORLD LINK (WEBRTC)</span>
+    <span>SEAMLESS P2P WORLD LINK (PEERJS)</span>
     <button id="closeP2pBtn" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-weight:bold;">[X]</button>
   </div>
   <div class="p2p-body">
@@ -665,26 +676,20 @@
     </div>
 
     <!-- HOST PANE -->
-    <div id="hostPane" style="display:flex; flex-direction:column; gap:6px;">
-      <div style="font-size:10px; color:var(--text-dim);">Generate a SALAMANDER Host Invite Code, send it to your friend, then paste their Join Reply Code below:</div>
+    <div id="hostPane" style="display:flex; flex-direction:column; gap:7px;">
+      <div style="font-size:10px; color:var(--text-dim);">Generate a short SALAMANDER room code and share it with your friend. They will join automatically:</div>
       <div class="p2p-action-row">
-        <button id="btnCreateOffer" class="p2p-btn">GENERATE HOST CODE</button>
-        <button id="btnCopyOffer" class="p2p-btn">COPY CODE</button>
+        <button id="btnCreateRoom" class="p2p-btn" style="border-color:var(--accent-olive);">GENERATE ROOM CODE</button>
+        <button id="btnCopyRoom" class="p2p-btn">COPY CODE</button>
       </div>
-      <textarea id="hostOfferBox" class="p2p-textarea" readonly placeholder="SALAMANDER-... invite code appears here..."></textarea>
-      <textarea id="hostAnswerInput" class="p2p-textarea" placeholder="Paste Peer's SALAMANDER-... Join Reply Code here..."></textarea>
-      <button id="btnAcceptAnswer" class="p2p-btn" style="border-color:var(--accent-olive);">LINK PEER INTO WORLD</button>
+      <input id="hostRoomBox" type="text" class="p2p-code-input" readonly placeholder="CLICK GENERATE ROOM CODE" />
     </div>
 
     <!-- JOIN PANE -->
-    <div id="joinPane" style="display:none; flex-direction:column; gap:6px;">
-      <div style="font-size:10px; color:var(--text-dim);">Paste the SALAMANDER Host Invite Code below, generate your Reply Code, and send it back to the Host:</div>
-      <textarea id="joinOfferInput" class="p2p-textarea" placeholder="Paste SALAMANDER-... Host Invite Code here..."></textarea>
-      <div class="p2p-action-row">
-        <button id="btnCreateAnswer" class="p2p-btn" style="border-color:var(--accent-olive);">GENERATE REPLY CODE</button>
-        <button id="btnCopyAnswer" class="p2p-btn">COPY REPLY</button>
-      </div>
-      <textarea id="joinAnswerBox" class="p2p-textarea" readonly placeholder="Your SALAMANDER-... Join Reply Code appears here..."></textarea>
+    <div id="joinPane" style="display:none; flex-direction:column; gap:7px;">
+      <div style="font-size:10px; color:var(--text-dim);">Enter the Host's room code (e.g. SALAMANDER-482A or just 482A) to drop into their world:</div>
+      <input id="joinRoomInput" type="text" class="p2p-code-input" maxlength="16" placeholder="SALAMANDER-XXXX" />
+      <button id="btnConnectRoom" class="p2p-btn" style="border-color:var(--accent-olive);">CONNECT TO HOST</button>
     </div>
 
     <div id="p2pStatusText" class="p2p-status-bar">STATUS: OFFLINE (SOLO HOST INSTANCE)</div>
@@ -999,7 +1004,7 @@
   }
 
   // =========================================================
-  // 2. GAME & INVENTORY STATE (2 BACK SLOTS + P2P PEER + ZOMBIES)
+  // 2. GAME & INVENTORY STATE (2 BACK SLOTS + PEERJS + ZOMBIES)
   // =========================================================
   let uidCounter = 1;
   function createItem(defId, overrides = {}) {
@@ -2124,11 +2129,27 @@
   }
 
   // =========================================================
-  // 6. SEAMLESS PEER-TO-PEER LOBBY (SALAMANDER WEBRTC DATA CHANNEL)
+  // 6. SEAMLESS PEER-TO-PEER LOBBY (PEERJS SALAMANDER-XXXX)
   // =========================================================
-  let rtcPeer = null;
-  let rtcChannel = null;
+  let peerInstance = null;
+  let peerConn = null;
   let lastSyncSent = 0;
+
+  function randomRoomSuffix(len = 4) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  function formatRoomId(raw) {
+    const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (!cleaned) return '';
+    if (cleaned.startsWith('SALAMANDER-')) return cleaned;
+    return 'SALAMANDER-' + cleaned.replace(/^SALAMANDER/, '');
+  }
 
   function setP2PStatus(msg, isConnected = false) {
     document.getElementById('p2pStatusText').textContent = `STATUS: ${msg}`;
@@ -2145,10 +2166,15 @@
     }
   }
 
-  function setupDataChannel(dc) {
-    rtcChannel = dc;
-    dc.onopen = () => {
-      setP2PStatus('CONNECTED — SEAMLESS WORLD ACTIVE', true);
+  function setupPeerConnection(conn) {
+    if (peerConn && peerConn.open) {
+      conn.close();
+      return;
+    }
+    peerConn = conn;
+
+    conn.on('open', () => {
+      setP2PStatus(`CONNECTED TO ${conn.peer}`, true);
       showBanner('PEER CONNECTED TO YOUR WORLD!');
       state.remotePeer = {
         x: state.player.x + 48,
@@ -2184,31 +2210,35 @@
       if (state.isHost && state.zombies.length > 0) {
         sendP2PEvent({ type: 'zombie_sync', zombies: state.zombies });
       }
-    };
+    });
 
-    dc.onclose = () => {
+    conn.on('close', () => {
       setP2PStatus('PEER DISCONNECTED', false);
       state.remotePeer = null;
+      peerConn = null;
       state.isHost = true;
       showBanner('PEER DISCONNECTED');
-    };
+    });
 
-    dc.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        handleP2PMessage(msg);
-      } catch (_) {}
-    };
+    conn.on('error', () => {
+      setP2PStatus('CONNECTION ERROR', false);
+    });
+
+    conn.on('data', (data) => {
+      if (data && typeof data === 'object') {
+        handleP2PMessage(data);
+      }
+    });
   }
 
   function sendP2PEvent(payload) {
-    if (rtcChannel && rtcChannel.readyState === 'open') {
-      rtcChannel.send(JSON.stringify(payload));
+    if (peerConn && peerConn.open) {
+      peerConn.send(payload);
     }
   }
 
   function sendP2PState(force = false) {
-    if (!rtcChannel || rtcChannel.readyState !== 'open') return;
+    if (!peerConn || !peerConn.open) return;
     const now = performance.now();
     if (!force && now - lastSyncSent < 40) return;
     lastSyncSent = now;
@@ -2220,7 +2250,7 @@
       eqSnapshot[k] = state.equipment[k] ? state.equipment[k].defId : null;
     }
 
-    rtcChannel.send(JSON.stringify({
+    peerConn.send({
       type: 'state',
       x: p.x,
       y: p.y,
@@ -2235,7 +2265,7 @@
       animSprintLean: p.animSprintLean,
       heldDefId: held ? held.defId : null,
       eq: eqSnapshot
-    }));
+    });
   }
 
   function handleP2PMessage(msg) {
@@ -2339,88 +2369,76 @@
     }
   }
 
-  function stripInvitePrefix(raw) {
-    const cleaned = raw.trim();
-    if (cleaned.toUpperCase().startsWith('SALAMANDER-')) {
-      return cleaned.slice('SALAMANDER-'.length).trim();
+  function hostCreateRoom(attempt = 0) {
+    if (typeof Peer === 'undefined') {
+      setP2PStatus('PEERJS SCRIPT FAILED TO LOAD');
+      return;
     }
-    const dashIdx = cleaned.indexOf('-');
-    if (dashIdx > 0 && dashIdx < 16) {
-      return cleaned.slice(dashIdx + 1).trim();
+    if (peerInstance) {
+      peerInstance.destroy();
+      peerInstance = null;
+      peerConn = null;
     }
-    return cleaned;
-  }
 
-  function waitForIceComplete(pc) {
-    return new Promise((resolve) => {
-      if (pc.iceGatheringState === 'complete') {
-        resolve();
-        return;
-      }
-      const check = () => {
-        if (pc.iceGatheringState === 'complete') {
-          pc.removeEventListener('icegatheringstatechange', check);
-          resolve();
-        }
-      };
-      pc.addEventListener('icegatheringstatechange', check);
-      setTimeout(resolve, 1800);
-    });
-  }
-
-  async function hostCreateInvite() {
     state.isHost = true;
-    setP2PStatus('GATHERING ICE CANDIDATES...');
-    rtcPeer = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    const roomCode = 'SALAMANDER-' + randomRoomSuffix(4);
+    document.getElementById('hostRoomBox').value = roomCode;
+    setP2PStatus(`OPENING ROOM ${roomCode}...`);
+
+    const p = new Peer(roomCode);
+    peerInstance = p;
+
+    p.on('open', (id) => {
+      document.getElementById('hostRoomBox').value = id;
+      setP2PStatus(`ROOM OPEN: ${id} — WAITING FOR PEER...`);
     });
-    const dc = rtcPeer.createDataChannel('dayz_coop');
-    setupDataChannel(dc);
 
-    const offer = await rtcPeer.createOffer();
-    await rtcPeer.setLocalDescription(offer);
-    await waitForIceComplete(rtcPeer);
+    p.on('connection', (conn) => {
+      setupPeerConnection(conn);
+    });
 
-    const code = 'SALAMANDER-' + btoa(JSON.stringify(rtcPeer.localDescription));
-    document.getElementById('hostOfferBox').value = code;
-    setP2PStatus('HOST INVITE READY — SHARE SALAMANDER CODE WITH PEER');
+    p.on('error', (err) => {
+      if (err.type === 'unavailable-id' && attempt < 5) {
+        hostCreateRoom(attempt + 1);
+      } else {
+        setP2PStatus(`ERROR: ${err.type || 'SIGNALING FAILED'}`);
+      }
+    });
   }
 
-  async function hostAcceptReply() {
-    const raw = stripInvitePrefix(document.getElementById('hostAnswerInput').value);
-    if (!raw || !rtcPeer) return;
-    try {
-      const desc = JSON.parse(atob(raw));
-      await rtcPeer.setRemoteDescription(desc);
-      setP2PStatus('HANDSHAKING WITH PEER...');
-    } catch (err) {
-      setP2PStatus('INVALID REPLY CODE');
+  function joinConnectRoom() {
+    if (typeof Peer === 'undefined') {
+      setP2PStatus('PEERJS SCRIPT FAILED TO LOAD');
+      return;
     }
-  }
-
-  async function joinCreateReply() {
-    const raw = stripInvitePrefix(document.getElementById('joinOfferInput').value);
-    if (!raw) return;
-    try {
-      state.isHost = false;
-      setP2PStatus('PROCESSING HOST INVITE...');
-      const offerDesc = JSON.parse(atob(raw));
-      rtcPeer = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-      });
-      rtcPeer.ondatachannel = (ev) => setupDataChannel(ev.channel);
-
-      await rtcPeer.setRemoteDescription(offerDesc);
-      const answer = await rtcPeer.createAnswer();
-      await rtcPeer.setLocalDescription(answer);
-      await waitForIceComplete(rtcPeer);
-
-      const replyCode = 'SALAMANDER-' + btoa(JSON.stringify(rtcPeer.localDescription));
-      document.getElementById('joinAnswerBox').value = replyCode;
-      setP2PStatus('REPLY READY — SEND SALAMANDER REPLY BACK TO HOST');
-    } catch (err) {
-      setP2PStatus('INVALID HOST CODE');
+    const targetRoom = formatRoomId(document.getElementById('joinRoomInput').value);
+    if (!targetRoom || targetRoom.length < 12) {
+      setP2PStatus('ENTER A VALID SALAMANDER-XXXX CODE');
+      return;
     }
+    document.getElementById('joinRoomInput').value = targetRoom;
+
+    if (peerInstance) {
+      peerInstance.destroy();
+      peerInstance = null;
+      peerConn = null;
+    }
+
+    state.isHost = false;
+    setP2PStatus(`CONNECTING TO ${targetRoom}...`);
+
+    const p = new Peer();
+    peerInstance = p;
+
+    p.on('open', () => {
+      const conn = p.connect(targetRoom, { reliable: true });
+      setupPeerConnection(conn);
+    });
+
+    p.on('error', (err) => {
+      state.isHost = true;
+      setP2PStatus(`CONNECT FAILED: ${err.type || 'ROOM NOT FOUND'}`);
+    });
   }
 
   // =========================================================
@@ -2650,7 +2668,6 @@
 
       let earliestHit = null;
 
-      // 1. Zombies
       for (let zIdx = 0; zIdx < state.zombies.length; zIdx++) {
         const z = state.zombies[zIdx];
         const res = segmentCircleHit(pel.prevX, pel.prevY, nextPelX, nextPelY, z.x, z.y, 19);
@@ -2659,7 +2676,6 @@
         }
       }
 
-      // 2. Target Dummies
       for (let dIdx = 0; dIdx < state.dummies.length; dIdx++) {
         const d = state.dummies[dIdx];
         if (d.knockedDown) continue;
@@ -2669,7 +2685,6 @@
         }
       }
 
-      // 3. Trees
       for (let tIdx = 0; tIdx < state.trees.length; tIdx++) {
         const t = state.trees[tIdx];
         const res = segmentCircleHit(pel.prevX, pel.prevY, nextPelX, nextPelY, t.x, t.y, t.trunk + 3);
@@ -2678,7 +2693,6 @@
         }
       }
 
-      // 4. Rocks
       for (let rIdx = 0; rIdx < state.rocks.length; rIdx++) {
         const r = state.rocks[rIdx];
         const res = segmentCircleHit(pel.prevX, pel.prevY, nextPelX, nextPelY, r.x, r.y, r.radius);
@@ -2687,7 +2701,6 @@
         }
       }
 
-      // 5. Crates
       for (let cIdx = 0; cIdx < state.crates.length; cIdx++) {
         const cr = state.crates[cIdx];
         const res = segmentBoxHit(pel.prevX, pel.prevY, nextPelX, nextPelY, cr.wx, cr.wy, 22);
@@ -2766,7 +2779,6 @@
           spawnSurfaceDebris(earliestHit.x, earliestHit.y, pel.angle, 'stone', 8);
         }
 
-        // Pellet is immediately destroyed on first contact — never passes through!
         state.pellets.splice(i, 1);
         continue;
       }
@@ -2960,7 +2972,7 @@
       z.stridePhase += moveSpeed * 0.065 * dt;
     }
 
-    if (state.isHost && rtcChannel && rtcChannel.readyState === 'open' && state.zombies.length > 0) {
+    if (state.isHost && peerConn && peerConn.open && state.zombies.length > 0) {
       const now = performance.now();
       if (now - lastZombieSyncSent >= 75) {
         lastZombieSyncSent = now;
@@ -4311,25 +4323,22 @@
     document.getElementById('hostPane').style.display = 'none';
   });
 
-  document.getElementById('btnCreateOffer').addEventListener('click', hostCreateInvite);
-  document.getElementById('btnAcceptAnswer').addEventListener('click', hostAcceptReply);
-  document.getElementById('btnCreateAnswer').addEventListener('click', joinCreateReply);
+  document.getElementById('btnCreateRoom').addEventListener('click', () => hostCreateRoom(0));
+  document.getElementById('btnConnectRoom').addEventListener('click', joinConnectRoom);
 
-  document.getElementById('btnCopyOffer').addEventListener('click', () => {
-    const box = document.getElementById('hostOfferBox');
-    if (box.value) {
-      box.select();
-      document.execCommand('copy');
-      showBanner('SALAMANDER HOST CODE COPIED');
+  document.getElementById('joinRoomInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      joinConnectRoom();
     }
   });
 
-  document.getElementById('btnCopyAnswer').addEventListener('click', () => {
-    const box = document.getElementById('joinAnswerBox');
+  document.getElementById('btnCopyRoom').addEventListener('click', () => {
+    const box = document.getElementById('hostRoomBox');
     if (box.value) {
       box.select();
       document.execCommand('copy');
-      showBanner('SALAMANDER REPLY CODE COPIED');
+      showBanner(`COPIED ${box.value}`);
     }
   });
 
@@ -4358,7 +4367,7 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') {
+    if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) {
       if (e.code === 'Escape') document.activeElement.blur();
       return;
     }
