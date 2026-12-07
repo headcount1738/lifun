@@ -1,2 +1,2 @@
 # lifun
-An open-world sandbox P2P test.
+headcount1738.github.io/lifun
